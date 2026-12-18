@@ -43,7 +43,15 @@ export const api = {
   createOrder: (body) => http.post('/orders', body).then(data),
   trackOrder: (trackingToken) => http.get(`/orders/track/${encodeURIComponent(trackingToken)}`).then(data),
 
-  login: (username, password) => http.post('/auth/login', { username, password }).then(data),
+  captcha: () => http.get('/auth/captcha').then(data),
+
+login: (username, password, captchaId, captchaAnswer) =>
+  http.post('/auth/login', {
+    username,
+    password,
+    captchaId,
+    captchaAnswer,
+  }).then(data),
   orders: (params) => http.get('/orders', { params }).then(data),
   verifyPayment: (id, paymentMethod) => http.patch(`/orders/${id}/payment`, paymentMethod ? { paymentMethod } : {}).then(data),
   setStatus: (id, status) => http.patch(`/orders/${id}/status`, { status }).then(data),

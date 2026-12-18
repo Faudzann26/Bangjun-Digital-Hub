@@ -1,9 +1,27 @@
 import { useCallback, useEffect, useState } from 'react';
+import {
+  Check,
+  ChefHat,
+  Clock,
+  ReceiptText,
+  RefreshCw,
+  ShoppingBag,
+  UtensilsCrossed,
+} from 'lucide-react';
 import { api } from '../api.js';
-import { Button, Eyebrow, Msg, Tag, card } from '../components/ui.jsx';
+import {
+  Button,
+  EmptyState,
+  Eyebrow,
+  Msg,
+  StatusBadge,
+  SuccessCheck,
+  card,
+} from '../components/ui.jsx';
 import { ORDER_STEPS, PAYMENT_LABEL, getRecentOrders, goto, rp } from '../lib.js';
 
 const POLL_MS = 8000;
+const STEP_ICONS = [Clock, ChefHat, UtensilsCrossed, Check];
 
 export default function TrackOrder({ tokenParam }) {
   const recent = getRecentOrders();
@@ -55,7 +73,6 @@ export default function TrackOrder({ tokenParam }) {
     fetchStatus(false);
   }, [activeToken, fetchStatus]);
 
-  // Polling berkala setiap 8 detik selama pesanan belum berstatus 'selesai'
   useEffect(() => {
     if (!activeToken || order?.status === 'selesai') return undefined;
     const id = setInterval(() => {
@@ -67,122 +84,170 @@ export default function TrackOrder({ tokenParam }) {
   const currentIdx = order ? ORDER_STEPS.findIndex((s) => s.key === order.status) : -1;
 
   return (
-    <div className="py-8 pb-16">
-      <div className="mx-auto max-w-[760px] px-5">
-        <Eyebrow>Pelacakan Pesanan</Eyebrow>
-        <div className="flex flex-wrap items-end justify-between gap-3 mb-5">
+    <div className="py-8 pb-20">
+      <div className="mx-auto max-w-[780px] px-5">
+        <Eyebrow>Pelacakan pesanan</Eyebrow>
+        <div className="flex flex-wrap items-end justify-between gap-3 mb-6">
           <div>
-            <h1 className="font-display font-bold text-3xl sm:text-4xl">Status pesananmu.</h1>
-            <p className="text-muted text-sm mt-1">Status diperbarui otomatis setiap beberapa detik.</p>
+            <h1 className="font-display font-bold text-3xl sm:text-4xl text-espresso">
+              Status pesananmu
+            </h1>
+            <p className="text-muted text-sm mt-1">
+              Status diperbarui otomatis setiap beberapa detik.
+            </p>
           </div>
-          <Button variant="outline" size="sm" onClick={() => goto('pesan')}>Pesan lagi</Button>
+          <Button variant="outline" size="sm" onClick={() => goto('pesan')}>
+            <ShoppingBag className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+            Pesan lagi
+          </Button>
         </div>
 
         {recent.length > 1 && (
-          <div className="flex flex-wrap items-center gap-2 mb-4 text-xs">
-            <span className="text-muted">Pesanan terbaru di perangkat ini:</span>
+          <div className="flex flex-wrap items-center gap-2 mb-5 text-xs">
+            <span className="text-muted font-medium">Pesanan terbaru:</span>
             {recent.map((r) => (
               <button
                 key={r.trackingToken}
                 type="button"
                 onClick={() => goto(`lacak/${r.trackingToken}`)}
-                className={`px-3 py-1 rounded-full border font-bold ${r.trackingToken === activeToken ? 'bg-ink text-on-ink border-ink' : 'bg-card border-line text-ink'}`}
+                className={`min-h-[34px] px-3 py-1 rounded-full border font-semibold tabular-nums transition-colors ${r.trackingToken === activeToken
+                  ? 'bg-espresso text-ivory border-espresso'
+                  : 'bg-card border-line text-espresso hover:bg-sand-soft'
+                  }`}
               >
-                {r.code} (Meja {r.tableNo})
+                {r.code} · Meja {String(r.tableNo).padStart(2, '0')}
               </button>
             ))}
           </div>
         )}
 
         {!activeToken ? (
-          <div className={`${card} p-6 text-center`}>
-            <h2 className="font-display font-bold text-xl mb-1.5">Belum ada pesanan yang dilacak</h2>
-            <p className="text-sm text-muted mb-4">Setelah kamu mengirim pesanan dari meja, halaman ini akan menampilkan status pesananmu secara otomatis.</p>
-            <Button variant="primary" onClick={() => goto('pesan')}>Lihat Menu &amp; Pesan</Button>
-          </div>
+          <EmptyState
+            icon={ReceiptText}
+            title="Belum ada pesanan yang dilacak"
+            description="Setelah kamu mengirim pesanan dari meja, halaman ini akan menampilkan kode pesanan dan progres dapur secara otomatis."
+            action={
+              <Button variant="primary" onClick={() => goto('pesan')}>
+                Lihat menu &amp; pesan
+              </Button>
+            }
+          />
         ) : loading ? (
-          <div className={`${card} p-6 text-sm text-muted`}>Memuat detail pesanan…</div>
+          <div className={`${card} rounded-[20px] p-6 grid gap-4 t-skel-pulse`} aria-busy="true">
+            <div className="h-7 w-40 rounded bg-sand/70" />
+            <div className="h-4 w-56 rounded bg-sand/50" />
+            <div className="grid sm:grid-cols-4 gap-3 pt-2">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <div key={i} className="h-24 rounded-[14px] bg-sand/60" />
+              ))}
+            </div>
+          </div>
         ) : err && !order ? (
-          <div className={`${card} p-6`}>
-            <Msg type="bad">{err}</Msg>
+          <div className={`${card} rounded-[20px] p-6`}>
+            <Msg type="bad" className="!mt-0">{err}</Msg>
             <div className="flex flex-wrap gap-2 mt-4">
               <Button variant="outline" size="sm" onClick={() => fetchStatus(true)}>Coba lagi</Button>
-              <Button variant="primary" size="sm" onClick={() => goto('pesan')}>Kembali ke Menu</Button>
+              <Button variant="primary" size="sm" onClick={() => goto('pesan')}>Kembali ke menu</Button>
             </div>
           </div>
         ) : order && (
           <div className="grid gap-4">
+            {/* Banner konfirmasi pesanan baru dengan SuccessCheck (transitions-dev) */}
             {justOrdered && (
-              <Msg type="ok">
-                Pesanan <b>{order.code}</b> berhasil diterima! Silakan selesaikan pembayaran di kasir agar dapur segera memproses pesananmu.
-              </Msg>
+              <div className="rounded-[20px] border border-ok/25 bg-ok-bg p-4 sm:p-5 flex items-center gap-3.5">
+                <SuccessCheck active={justOrdered} />
+                <div className="min-w-0">
+                  <div className="font-display font-semibold text-base sm:text-lg text-ok">
+                    Pesanan {order.code} terkirim
+                  </div>
+                  <p className="text-sm text-espresso/80 mt-0.5">
+                    Silakan selesaikan pembayaran di kasir agar dapur segera menyiapkan pesananmu.
+                  </p>
+                </div>
+              </div>
             )}
-            {err && <Msg type="bad">Gagal memperbarui status: {err}</Msg>}
 
-            {/* Kartu utama kode, meja, metode & status pembayaran */}
-            <div className={`${card} p-5`}>
-              <div className="flex flex-wrap justify-between items-start gap-3 pb-4 border-b border-line">
+            {err && <Msg type="bad" className="!mt-0">Gagal memperbarui status: {err}</Msg>}
+
+            {/* Kartu tiket utama */}
+            <div className={`${card} rounded-[20px] p-5 sm:p-6`}>
+              <div className="flex flex-wrap justify-between items-start gap-4 pb-5 border-b border-line">
                 <div>
-                  <span className="text-xs uppercase tracking-wider text-muted block">Kode Pesanan</span>
-                  <b className="font-display text-3xl text-accent">{order.code}</b>
-                  <span className="block text-sm text-muted mt-0.5">
-                    Meja {String(order.tableNo).padStart(2, '0')} · {new Date(order.createdAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} WITA
+                  <span className="text-xs font-medium text-muted block">Kode pesanan</span>
+                  <b className="font-display font-bold text-3xl sm:text-4xl text-terracotta tabular-nums block mt-0.5">
+                    {order.code}
+                  </b>
+                  <span className="block text-sm text-muted mt-1 tabular-nums">
+                    Meja {String(order.tableNo).padStart(2, '0')} ·{' '}
+                    {new Date(order.createdAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} WITA
                   </span>
                 </div>
-                <div className="text-left sm:text-right grid gap-1.5">
-                  <Tag ok={order.paymentStatus === 'paid'}>
-                    {order.paymentStatus === 'paid' ? 'Pembayaran terverifikasi' : 'Menunggu pembayaran di kasir'}
-                  </Tag>
+                <div className="text-left sm:text-right grid gap-2 justify-items-start sm:justify-items-end">
+                  <StatusBadge tone={order.paymentStatus === 'paid' ? 'ready' : 'waiting'}>
+                    {order.paymentStatus === 'paid' ? 'Pembayaran terverifikasi' : 'Menunggu verifikasi kasir'}
+                  </StatusBadge>
                   <span className="text-xs text-muted">
-                    Metode: <b>{PAYMENT_LABEL[order.paymentMethod] || 'Belum tercatat'}</b>
+                    Metode bayar: <b className="text-espresso">{PAYMENT_LABEL[order.paymentMethod] || 'Di kasir'}</b>
                   </span>
                 </div>
               </div>
 
               {order.paymentStatus !== 'paid' && (
-                <div className="mt-4 p-3 rounded-lg bg-alt text-sm">
-                  Tunjukkan kode <b>{order.code}</b> ke kasir untuk pembayaran{' '}
-                  <b>{PAYMENT_LABEL[order.paymentMethod] || 'Tunai / QRIS Statis'}</b> sebesar <b>{rp(order.total)}</b>.
+                <div className="mt-4 p-3.5 rounded-[14px] bg-warn-bg/80 border border-warn/20 text-sm text-espresso">
+                  Tunjukkan kode <b className="tabular-nums">{order.code}</b> di kasir untuk pembayaran{' '}
+                  <b>{PAYMENT_LABEL[order.paymentMethod] || 'Tunai / QRIS Statis'}</b> sebesar{' '}
+                  <b className="tabular-nums">{rp(order.total)}</b>.
                 </div>
               )}
 
-              {/* Progress 4 langkah */}
-              <div className="mt-5">
-                <div className="flex items-center justify-between gap-2 mb-3">
-                  <h2 className="font-bold text-sm">Progres Pesanan</h2>
-                  <div className="flex items-center gap-2">
+              {/* Timeline 4 langkah */}
+              <div className="mt-6">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-3.5">
+                  <h2 className="font-display font-semibold text-base text-espresso">Progres pesanan</h2>
+                  <div className="flex items-center gap-2.5">
                     {lastUpdated && (
-                      <span className="text-xs text-muted">
-                        Update {lastUpdated.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                      <span className="text-xs text-muted tabular-nums">
+                        Diperbarui {lastUpdated.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
                       </span>
                     )}
-                    <Button variant="outline" size="sm" disabled={refreshing} onClick={() => fetchStatus(true)}>
-                      {refreshing ? 'Menyegarkan…' : 'Perbarui Status'}
+                    <Button variant="outline" size="xs" loading={refreshing} onClick={() => fetchStatus(true)}>
+                      {!refreshing && <RefreshCw className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />}
+                      Perbarui
                     </Button>
                   </div>
                 </div>
 
-                <ol className="grid sm:grid-cols-4 gap-2.5">
+                <ol className="grid sm:grid-cols-4 gap-3">
                   {ORDER_STEPS.map((step, idx) => {
                     const done = idx < currentIdx || (order.status === 'selesai' && idx === currentIdx);
                     const active = idx === currentIdx && order.status !== 'selesai';
+                    const StepIcon = STEP_ICONS[idx] || Check;
                     return (
                       <li
                         key={step.key}
-                        className={`rounded-xl border p-3 transition-colors ${
-                          done ? 'border-ok bg-ok/10'
-                            : active ? 'border-accent bg-accent/10'
-                              : 'border-line bg-bg opacity-60'
-                        }`}
+                        className={`rounded-[14px] border p-3.5 transition-colors ${done
+                          ? 'border-ok/30 bg-ok-bg/60'
+                          : active
+                            ? 'border-terracotta/40 bg-bad-bg/45'
+                            : 'border-line bg-bg/70 opacity-65'
+                          }`}
                       >
-                        <div className="flex items-center justify-between text-xs font-bold mb-1">
-                          <span className={done ? 'text-ok' : active ? 'text-accent' : 'text-muted'}>
-                            0{idx + 1} · {step.label}
+                        <div className="flex items-center justify-between gap-2 mb-2">
+                          <span
+                            className={`w-7 h-7 rounded-[10px] grid place-items-center ${done
+                              ? 'bg-ok text-white'
+                              : active
+                                ? 'bg-terracotta text-white'
+                                : 'bg-sand text-muted'
+                              }`}
+                          >
+                            <StepIcon className="w-3.5 h-3.5" strokeWidth={2} aria-hidden="true" />
                           </span>
-                          {done && <span className="text-ok">✓</span>}
-                          {active && <span className="text-accent">●</span>}
+                          <span className={`text-xs font-semibold ${done ? 'text-ok' : active ? 'text-terracotta' : 'text-muted'}`}>
+                            {step.label}
+                          </span>
                         </div>
-                        <p className="text-xs text-muted">{step.desc}</p>
+                        <p className="text-xs text-muted leading-relaxed">{step.desc}</p>
                       </li>
                     );
                   })}
@@ -190,28 +255,34 @@ export default function TrackOrder({ tokenParam }) {
               </div>
             </div>
 
-            {/* Ringkasan item dan total */}
-            <div className={`${card} p-5`}>
-              <h2 className="font-display font-bold text-xl mb-3">Ringkasan Pesanan</h2>
+            {/* Ringkasan item */}
+            <div className={`${card} rounded-[20px] p-5 sm:p-6`}>
+              <h2 className="font-display font-semibold text-xl text-espresso mb-3">Ringkasan pesanan</h2>
               <ul className="divide-y divide-line text-sm">
                 {order.items.map((item, idx) => (
-                  <li key={idx} className="py-2 flex justify-between gap-3">
+                  <li key={idx} className="py-2.5 flex justify-between gap-3">
                     <div>
-                      <b>{item.qty}× {item.name}</b>
-                      {item.sauce && <span className="block text-xs text-muted">Saus: {item.sauce}</span>}
+                      <b className="font-semibold text-espresso">
+                        <span className="tabular-nums">{item.qty}×</span> {item.name}
+                      </b>
+                      {item.sauce && <span className="block text-xs text-muted mt-0.5">Saus: {item.sauce}</span>}
                     </div>
-                    <span className="font-medium shrink-0">{rp(item.price * item.qty)}</span>
+                    <span className="font-semibold text-espresso tabular-nums shrink-0">
+                      {rp(item.price * item.qty)}
+                    </span>
                   </li>
                 ))}
               </ul>
               {order.note && (
                 <div className="mt-3 pt-3 border-t border-line text-sm text-muted">
-                  Catatan: <span className="text-ink">{order.note}</span>
+                  Catatan: <span className="text-espresso">{order.note}</span>
                 </div>
               )}
-              <div className="mt-3 pt-3 border-t border-line flex justify-between items-center font-bold text-lg">
-                <span>Total Pembayaran</span>
-                <span className="text-accent">{rp(order.total)}</span>
+              <div className="mt-3 pt-3 border-t border-line flex justify-between items-baseline">
+                <span className="font-semibold text-base text-espresso">Total pembayaran</span>
+                <span className="font-display font-bold text-2xl text-terracotta tabular-nums">
+                  {rp(order.total)}
+                </span>
               </div>
             </div>
           </div>

@@ -1,125 +1,307 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import {
+  ArrowRight,
+  ChefHat,
+  Clock,
+  ExternalLink,
+  MapPin,
+  Phone,
+  Plus,
+  QrCode,
+  UtensilsCrossed,
+} from 'lucide-react';
 import dalam from '../assets/kedai-dalam.jpg';
 import depan from '../assets/kedai-depan.jpg';
 import { menuImageUrl } from '../api.js';
 import { useApp } from '../AppContext.jsx';
 import ChatBot from '../components/ChatBot.jsx';
-import { Button, Eyebrow, MenuState, Section, Swatch, card } from '../components/ui.jsx';
-import { FAVORITES, goto, rp } from '../lib.js';
+import MenuDetailSheet from '../components/MenuDetailSheet.jsx';
+import { TiltCard } from '../components/Motion.jsx';
+import { useToast } from '../components/Toast.jsx';
+import { Button, Eyebrow, MenuState, Section, StatusBadge, Swatch, card, menuCard } from '../components/ui.jsx';
+import { FAVORITES, goto, ownerWhatsappUrl, rp } from '../lib.js';
 
 const STEPS = [
-  ['01', 'Scan QR di meja', 'Arahkan kamera ponsel ke kode QR di mejamu. Tidak perlu unduh aplikasi.'],
-  ['02', 'Pilih menu favorit', 'Lihat menu lengkap, atur jumlah dan catatan, lalu kirim pesanan.'],
-  ['03', 'Pesanan masuk ke dapur', 'Kasir dan dapur menerima pesananmu seketika. Bayar lewat QRIS di kasir.'],
+  {
+    icon: QrCode,
+    title: 'Scan QR di meja',
+    desc: 'Arahkan kamera ponsel ke kode QR di mejamu. Menu terbuka langsung di browser tanpa aplikasi.',
+  },
+  {
+    icon: UtensilsCrossed,
+    title: 'Pilih menu dan saus',
+    desc: 'Atur porsi, pilih saus favorit, tambahkan catatan bila perlu, lalu kirim pesanan.',
+  },
+  {
+    icon: ChefHat,
+    title: 'Bayar di kasir, dapur masak',
+    desc: 'Tunjukkan kode pesanan di kasir lewat tunai atau QRIS statis. Progres pesanan bisa dipantau langsung.',
+  },
 ];
-const INFO = [
-  ['Lokasi', 'Jl. Pramuka, Belatuk 3', 'Masuk ±100 meter, Samarinda'],
-  ['Jam buka', 'Isi jam buka kedai', 'Contoh: setiap hari, 10.00–22.00'],
-  ['Kontak', 'WhatsApp pemilik', '0823-4465-4743'],
-];
-const h2 = 'font-display font-bold text-[clamp(1.7rem,4vw,2.3rem)] leading-[1.1] mb-6';
+
+const h2Cls = 'font-display font-semibold text-[clamp(1.6rem,3.6vw,2.2rem)] leading-[1.15] text-espresso mb-6';
 
 export default function Home() {
   const { menu, menuErr, loadMenu, addToCart } = useApp();
-  const favs = menu ? FAVORITES.map(([n, c]) => [menu.find((m) => m.name === n), c]).filter(([m]) => m) : [];
+  const toast = useToast();
+  const [selected, setSelected] = useState(null); // { item, color }
 
-  // Kartu muncul saat digulir ke layar
+  const favs = menu
+    ? FAVORITES.map(([n, c]) => [menu.find((m) => m.name === n), c]).filter(([m]) => m)
+    : [];
+
   useEffect(() => {
     if (!window.IntersectionObserver) return undefined;
-    const seen = new IntersectionObserver((list) => list.forEach((e) => {
-      if (e.isIntersecting) { e.target.classList.add('anim-naik'); e.target.classList.remove('opacity-0'); seen.unobserve(e.target); }
-    }), { threshold: 0.15 });
-    document.querySelectorAll('[data-muncul]').forEach((el) => { el.classList.add('opacity-0'); seen.observe(el); });
+    const seen = new IntersectionObserver(
+      (list) => list.forEach((e) => {
+        if (e.isIntersecting) {
+          e.target.classList.add('anim-naik');
+          e.target.classList.remove('opacity-0');
+          seen.unobserve(e.target);
+        }
+      }),
+      { threshold: 0.12 },
+    );
+    document.querySelectorAll('[data-muncul]').forEach((el) => {
+      el.classList.add('opacity-0');
+      seen.observe(el);
+    });
     return () => seen.disconnect();
   }, [menu]);
 
+  const handleQuickAdd = (e, item) => {
+    e.stopPropagation();
+    if (!item.available) return;
+    if (item.hasSauce) {
+      setSelected({ item, color: '#E2B97E' });
+      return;
+    }
+    addToCart(item);
+    toast?.show(`${item.name} ditambahkan ke keranjang`, 'ok');
+  };
+
   return (
     <>
-      <div className="bg-ink text-on-ink text-center text-[.8rem] py-1.5">Scan QR di meja, pesan dari ponsel, tanpa antre.</div>
-      <div className="bg-alt py-14">
-        <div className="mx-auto max-w-[1040px] px-5 grid md:grid-cols-[1.1fr_1fr] gap-8 items-center">
-          <div className="anim-naik">
-            <Eyebrow>Kedai Bangjun · Samarinda</Eyebrow>
-            <h1 className="font-display font-bold text-[clamp(2.4rem,6vw,3.8rem)] leading-[1.05] mb-3.5">Makan enak, tanpa antre.</h1>
-            <p className="text-muted max-w-[42ch]">Scan QR di meja, pilih menu dari ponsel, dan pesananmu langsung masuk ke dapur.</p>
-            <div className="flex flex-wrap gap-2.5 mt-5">
-              <Button variant="primary" onClick={() => goto('pesan')}>Pesan Sekarang</Button>
-              <Button variant="outline" onClick={() => goto('pesan')}>Lihat Menu</Button>
+      {/* Hero section — Warm Contemporary split, foto kedai menjadi pusat komposisi */}
+      <section className="bg-sand/55 border-b border-line/70 py-10 sm:py-16">
+        <div className="mx-auto max-w-[1120px] px-5 grid md:grid-cols-[1.05fr_1fr] gap-8 lg:gap-12 items-center">
+          <div>
+            <div className="t-stagger-line" style={{ '--stagger-i': 0 }}>
+              <Eyebrow>Kedai Bangjun · Samarinda</Eyebrow>
+            </div>
+            <h1
+              className="t-stagger-line font-display font-bold text-[clamp(2.15rem,5vw,3.1rem)] leading-[1.08] tracking-[-0.02em] text-espresso mb-4"
+              style={{ '--stagger-i': 1 }}
+            >
+              Pesan dari meja, tanpa antre nota
+            </h1>
+            <p
+              className="t-stagger-line text-muted text-base sm:text-[17px] leading-relaxed max-w-[44ch]"
+              style={{ '--stagger-i': 2 }}
+            >
+              Pilih Katsu, Pok-Pok, atau Nasi Goreng langsung dari ponsel. Pesanan masuk ke kasir dan dapur seketika, pembayaran tunai atau QRIS statis di kasir.
+            </p>
+            <div className="t-stagger-line flex flex-wrap gap-3 mt-6" style={{ '--stagger-i': 3 }}>
+              <Button variant="primary" className="group h-12 px-6" onClick={() => goto('pesan')}>
+                <span>Pesan sekarang</span>
+                <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" strokeWidth={1.75} aria-hidden="true" />
+              </Button>
+              <Button variant="outline" className="h-12 px-6 bg-card" onClick={() => goto('lacak')}>
+                Lacak pesanan
+              </Button>
             </div>
           </div>
-          <div className="foto anim-naik">
-            <img src={depan} alt="Tampak depan Kedai Bang Jun" className="w-full aspect-[4/3] object-cover" />
-          </div>
-        </div>
-      </div>
 
+          <TiltCard maxTilt={7} className="t-stagger-line" cardClassName="foto shadow-sh2 rounded-[20px]">
+            <img
+              src={depan}
+              alt="Tampak depan Kedai Bangjun di Samarinda"
+              className="w-full aspect-[4/3] object-cover"
+            />
+          </TiltCard>
+        </div>
+      </section>
+
+      {/* Cara pesan */}
       <Section id="cara">
-        <Eyebrow>Cara pesan</Eyebrow><h2 className={h2}>Tiga langkah, selesai.</h2>
-        <div className="grid md:grid-cols-3 gap-3.5">
-          {STEPS.map(([n, t, d]) => (
-            <div key={n} data-muncul className={`kartu ${card} p-[18px]`}>
-              <b className="font-display text-accent text-2xl block">{n}</b>
-              <h3 className="font-bold mt-1.5 mb-1">{t}</h3><p className="text-muted text-sm">{d}</p>
+        <Eyebrow>Cara pesan</Eyebrow>
+        <h2 className={h2Cls}>Tiga langkah dari meja ke dapur</h2>
+        <div className="grid md:grid-cols-3 gap-4">
+          {STEPS.map(({ icon: Icon, title, desc }, idx) => (
+            <div
+              key={title}
+              data-muncul
+              style={{ animationDelay: `${idx * 70}ms` }}
+              className={`kartu ${card} p-5 grid gap-3 content-start`}
+            >
+              <div className="w-10 h-10 rounded-[12px] bg-sand text-espresso grid place-items-center">
+                <Icon className="w-5 h-5" strokeWidth={1.75} aria-hidden="true" />
+              </div>
+              <div>
+                <h3 className="font-display font-semibold text-lg text-espresso mb-1">{title}</h3>
+                <p className="text-muted text-sm leading-relaxed">{desc}</p>
+              </div>
             </div>
           ))}
         </div>
       </Section>
 
-      <Section>
-        <Eyebrow>Menu favorit</Eyebrow>
+      {/* Menu favorit */}
+      <Section className="pt-2">
+        <Eyebrow>Menu andalan</Eyebrow>
         <div className="flex flex-wrap justify-between items-end gap-3 mb-6">
-          <h2 className={`${h2} !mb-0`}>Yang paling sering dipesan.</h2>
-          <Button variant="outline" size="sm" onClick={() => goto('pesan')}>Lihat semua menu</Button>
+          <h2 className={`${h2Cls} !mb-0`}>Yang paling sering dipesan</h2>
+          <Button variant="outline" size="sm" onClick={() => goto('pesan')}>
+            <span>Lihat semua menu</span>
+            <ArrowRight className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+          </Button>
         </div>
+
         {menu ? (
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-            {favs.map(([m, c]) => (
-              <div key={m.id} data-muncul className="kartu rounded-2xl p-3">
-                {m.imageAt
-                  ? <div className="foto mb-2"><img src={menuImageUrl(m)} alt={m.name} loading="lazy" className="w-full aspect-square object-cover" /></div>
-                  : <Swatch color={c} className="mb-2" />}
-                <div className="flex justify-between gap-1.5 font-bold text-[.92rem]">{m.name}<span className="text-accent">{rp(m.price)}</span></div>
-                <p className="text-muted text-[.8rem] mt-0.5 mb-2">{m.description || 'Menu andalan Bangjun'}</p>
-                <Button variant="outline" size="sm" disabled={!m.available} onClick={() => { addToCart(m); goto('pesan'); }}>{m.available ? 'Tambah' : 'Habis'}</Button>
-              </div>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
+            {favs.map(([m, c], idx) => (
+              <TiltCard
+                key={m.id}
+                maxTilt={8}
+                onClick={() => setSelected({ item: m, color: c })}
+                className="cursor-pointer h-full"
+                cardClassName={`kartu ${menuCard} p-3 flex flex-col h-full t-card-in`}
+              >
+                <div className="relative mb-3" style={{ '--stagger-i': idx }}>
+                  {m.imageAt ? (
+                    <div className="foto">
+                      <img
+                        src={menuImageUrl(m)}
+                        alt={m.name}
+                        loading="lazy"
+                        className={`w-full aspect-[4/3] object-cover ${m.available ? '' : 'grayscale-[60%] opacity-75'}`}
+                      />
+                    </div>
+                  ) : (
+                    <Swatch color={c} className={m.available ? '' : 'grayscale-[60%] opacity-75'} />
+                  )}
+                  {!m.available && (
+                    <div className="absolute top-2 left-2">
+                      <StatusBadge tone="unavailable">Habis</StatusBadge>
+                    </div>
+                  )}
+                </div>
+
+                <h3 className="font-display font-semibold text-base sm:text-[17px] leading-snug text-espresso">
+                  {m.name}
+                </h3>
+                <p className="text-muted text-xs sm:text-sm mt-1 mb-3 line-clamp-2 flex-1">
+                  {m.description || 'Menu andalan Kedai Bangjun'}
+                </p>
+
+                <div className="flex items-center justify-between gap-2 pt-2 border-t border-line/70">
+                  <span className="font-semibold text-sm sm:text-base text-espresso tabular-nums">
+                    {rp(m.price)}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={!m.available}
+                    aria-label={`Tambah ${m.name} ke keranjang`}
+                    onClick={(e) => handleQuickAdd(e, m)}
+                    className="w-11 h-11 rounded-[12px] border border-espresso/20 bg-bg text-espresso hover:bg-espresso hover:text-ivory hover:border-espresso inline-flex items-center justify-center transition-colors disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
+                  >
+                    <Plus className="w-4.5 h-4.5" strokeWidth={1.75} aria-hidden="true" />
+                  </button>
+                </div>
+              </TiltCard>
             ))}
           </div>
-        ) : <MenuState err={menuErr} onRetry={loadMenu} />}
+        ) : (
+          <MenuState err={menuErr} onRetry={loadMenu} skeletonCount={4} />
+        )}
       </Section>
 
+      {/* Tentang kami */}
       <Section id="tentang" alt>
-        <div className="grid md:grid-cols-2 gap-10 items-center">
-          <div className="foto" data-muncul>
-            <img src={dalam} alt="Suasana meja makan di Kedai Bang Jun" loading="lazy" className="w-full aspect-[4/3] object-cover" />
+        <div className="grid md:grid-cols-2 gap-8 lg:gap-12 items-center">
+          <div className="foto shadow-sh1 rounded-[20px]" data-muncul>
+            <img
+              src={dalam}
+              alt="Suasana ruang makan di Kedai Bangjun"
+              loading="lazy"
+              className="w-full aspect-[4/3] object-cover"
+            />
           </div>
           <div>
-            <Eyebrow>Tentang kami</Eyebrow><h2 className={h2}>Masakan rumahan, harga ramah mahasiswa.</h2>
-            <p className="text-muted">Kedai Bangjun melayani mahasiswa di Samarinda dengan porsi yang mengenyangkan dan harga yang bersahabat. Kini pesan cukup dari meja lewat ponsel, tanpa antre dan tanpa nota kertas.</p>
+            <Eyebrow>Tentang kedai</Eyebrow>
+            <h2 className={h2Cls}>Masakan rumahan, porsi ramah mahasiswa</h2>
+            <p className="text-muted leading-relaxed max-w-[48ch]">
+              Sejak 2023 di kawasan Jl. Pramuka Samarinda, Kedai Bangjun melayani mahasiswa dengan porsi yang mengenyangkan dan pilihan saus yang beragam. Kini pemesanan dari meja tercatat rapi secara digital tanpa antre nota kertas.
+            </p>
           </div>
         </div>
       </Section>
 
-      <Section id="bot" alt>
-        <div className="grid md:grid-cols-2 gap-10 items-center">
+      {/* Bangjun Bot */}
+      <Section id="bot">
+        <div className="grid md:grid-cols-2 gap-8 lg:gap-12 items-center">
           <div>
-            <Eyebrow>Bangjun Bot</Eyebrow><h2 className={h2}>Tanya menu apa saja, kapan saja.</h2>
-            <p className="text-muted mb-4">Bingung memilih menu, harga, atau jam buka? Tanya Bangjun Bot. Kalau ada keluhan, kami teruskan langsung ke pemilik lewat WhatsApp.</p>
-            <Button variant="primary" onClick={() => document.getElementById('chatin')?.focus()}>Coba Bangjun Bot</Button>
+            <Eyebrow>Bangjun Bot</Eyebrow>
+            <h2 className={h2Cls}>Tanya menu, saus, atau lokasi kedai</h2>
+            <p className="text-muted leading-relaxed mb-5 max-w-[44ch]">
+              Bingung memilih menu atau ingin cek pilihan saus sebelum memesan? Tanyakan langsung ke Bangjun Bot. Jika ada keluhan, pesanmu akan diarahkan ke WhatsApp pemilik.
+            </p>
+            <Button variant="secondary" onClick={() => document.getElementById('chatin')?.focus()}>
+              Mulai bertanya
+            </Button>
           </div>
-          <ChatBot />
+          <ChatBot mode="inline" />
         </div>
       </Section>
 
-      <Section id="kontak">
-        <Eyebrow>Info kedai</Eyebrow><h2 className={h2}>Datang dan mampir.</h2>
-        <div className="grid md:grid-cols-3 gap-3.5">
-          {INFO.map(([k, t, s]) => (
-            <div key={k} data-muncul className={`kartu ${card} p-[18px]`}>
-              <small className="text-muted block">{k}</small><b className="font-display text-[1.05rem] block">{t}</b><small className="text-muted">{s}</small>
+      {/* Info kedai */}
+      <Section id="kontak" alt>
+        <Eyebrow>Info kedai</Eyebrow>
+        <h2 className={h2Cls}>Datang dan mampir</h2>
+        <div className="grid md:grid-cols-3 gap-4">
+          <div data-muncul className={`${card} p-5 grid gap-2`}>
+            <div className="w-9 h-9 rounded-[10px] bg-sand text-espresso grid place-items-center">
+              <MapPin className="w-4.5 h-4.5" strokeWidth={1.75} aria-hidden="true" />
             </div>
-          ))}
+            <span className="text-xs font-medium text-muted">Lokasi</span>
+            <b className="font-display font-semibold text-base text-espresso">Jl. Pramuka, Belatuk 3</b>
+            <span className="text-sm text-muted">Masuk ±100 meter, kawasan kampus Samarinda</span>
+          </div>
+
+          <div data-muncul className={`${card} p-5 grid gap-2`}>
+            <div className="w-9 h-9 rounded-[10px] bg-sand text-espresso grid place-items-center">
+              <Clock className="w-4.5 h-4.5" strokeWidth={1.75} aria-hidden="true" />
+            </div>
+            <span className="text-xs font-medium text-muted">Jam operasional</span>
+            <b className="font-display font-semibold text-base text-espresso">Setiap hari, 10.00–22.00 WITA</b>
+            <span className="text-sm text-muted">Dine-in langsung dari meja atau pesan di kasir</span>
+          </div>
+
+          <div data-muncul className={`${card} p-5 grid gap-2`}>
+            <div className="w-9 h-9 rounded-[10px] bg-sand text-espresso grid place-items-center">
+              <Phone className="w-4.5 h-4.5" strokeWidth={1.75} aria-hidden="true" />
+            </div>
+            <span className="text-xs font-medium text-muted">Kontak pemilik</span>
+            <b className="font-display font-semibold text-base text-espresso tabular-nums">0823-4465-4743</b>
+            <a
+              href={ownerWhatsappUrl()}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-terracotta hover:text-terracotta-hover transition-colors"
+            >
+              <span>Hubungi lewat WhatsApp</span>
+              <ExternalLink className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+            </a>
+          </div>
         </div>
       </Section>
+
+      <MenuDetailSheet
+        item={selected?.item || null}
+        fallbackColor={selected?.color}
+        onClose={() => setSelected(null)}
+        onAdded={() => goto('pesan')}
+      />
     </>
   );
 }

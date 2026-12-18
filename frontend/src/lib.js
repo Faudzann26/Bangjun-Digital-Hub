@@ -18,7 +18,7 @@ export const ORDER_STEPS = [
   { key: 'baru', label: 'Baru', desc: 'Pesanan masuk, menunggu verifikasi pembayaran di kasir.' },
   { key: 'diproses', label: 'Diproses', desc: 'Pembayaran diterima, dapur sedang menyiapkan pesananmu.' },
   { key: 'siap', label: 'Siap', desc: 'Pesanan siap diantar atau diambil ke mejamu.' },
-  { key: 'selesai', label: 'Selesai', desc: 'Pesanan telah selesai. Terima kasih sudah memesan!' },
+  { key: 'selesai', label: 'Selesai', desc: 'Pesanan telah selesai disajikan. Selamat menikmati.' },
 ];
 
 // Kolom antrean dasbor: status, judul, label tombol, status berikutnya, gaya tombol

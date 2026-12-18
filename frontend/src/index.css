@@ -1,40 +1,234 @@
 @import "tailwindcss";
+@import "./styles/transitions.css";
 
-/* Warna dari desain Figma. Selalu tema terang. */
+/* Bangjun Digital Hub — Design System v0.1 (Warm Contemporary) */
 :root {
-  --bg: #FBF8F2; --alt: #F0E6DA; --card: #FFFFFF; --ink: #1F1A17; --on-ink: #FBF8F2;
-  --muted: #6B625B; --line: #E7DED3; --accent: #C8400F; --ok: #2F7D4F; --bad: #B3261E;
+  /* Core palette (§4) */
+  --espresso: #30241F;
+  --espresso-deep: #241A16;
+  --ivory: #F8F5EF;
+  --white: #FFFFFF;
+  --sand: #E9DFD0;
+  --sand-soft: #F2ECE2;
+  --burnt-orange: #C87545;
+  --terracotta: #A94F36;
+  --terracotta-hover: #8F402A;
+  --olive: #74785A;
+  --muted-icon: #827D75;
+
+  /* Semantic roles */
+  --bg: var(--ivory);
+  --alt: var(--sand);
+  --card: var(--white);
+  --ink: var(--espresso);
+  --on-ink: var(--ivory);
+  --muted: #625C54;
+  --line: #E6DED3;
+  --accent: var(--terracotta);
+  --overlay: rgba(36, 26, 22, 0.52);
+
+  /* Operational status colors (§4) */
+  --ok: #3D6046;
+  --ok-bg: #E2EBDD;
+  --warn: #8A5A00;
+  --warn-bg: #FBF0D9;
+  --info: #1F5F7A;
+  --info-bg: #DDEEF4;
+  --proc: #A8391F;
+  --proc-bg: #FBE4DE;
+  --done: #4A504A;
+  --done-bg: #ECEDEA;
+  --bad: #B42318;
+  --bad-bg: #FDECEB;
+  --cancel: #912018;
+  --cancel-bg: #FBE4E2;
+
+  /* Clean neutral surfaces for Admin workspace (unslop §2) */
+  --admin-bg: #F9F8F6;
+  --admin-col: #F2EFEA;
+
+  /* Warm espresso-tinted shadows */
+  --sh-1: 0 1px 2px rgba(48, 36, 31, 0.06), 0 1px 1px rgba(48, 36, 31, 0.03);
+  --sh-2: 0 10px 26px -10px rgba(48, 36, 31, 0.16), 0 2px 6px -2px rgba(48, 36, 31, 0.06);
+  --sh-3: 0 24px 48px -16px rgba(48, 36, 31, 0.28);
+
   color-scheme: light;
 }
+
 @theme inline {
-  --color-bg: var(--bg); --color-alt: var(--alt); --color-card: var(--card);
-  --color-ink: var(--ink); --color-on-ink: var(--on-ink); --color-muted: var(--muted);
-  --color-line: var(--line); --color-accent: var(--accent); --color-ok: var(--ok); --color-bad: var(--bad);
-  --font-sans: "DM Sans", system-ui, sans-serif;
-  --font-display: Fraunces, Georgia, serif;
+  --color-espresso: var(--espresso);
+  --color-espresso-deep: var(--espresso-deep);
+  --color-ivory: var(--ivory);
+  --color-sand: var(--sand);
+  --color-sand-soft: var(--sand-soft);
+  --color-burnt-orange: var(--burnt-orange);
+  --color-terracotta: var(--terracotta);
+  --color-terracotta-hover: var(--terracotta-hover);
+  --color-olive: var(--olive);
+
+  --color-bg: var(--bg);
+  --color-alt: var(--alt);
+  --color-card: var(--card);
+  --color-ink: var(--ink);
+  --color-on-ink: var(--on-ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+
+  --color-ok: var(--ok);
+  --color-ok-bg: var(--ok-bg);
+  --color-warn: var(--warn);
+  --color-warn-bg: var(--warn-bg);
+  --color-info: var(--info);
+  --color-info-bg: var(--info-bg);
+  --color-proc: var(--proc);
+  --color-proc-bg: var(--proc-bg);
+  --color-done: var(--done);
+  --color-done-bg: var(--done-bg);
+  --color-bad: var(--bad);
+  --color-bad-bg: var(--bad-bg);
+  --color-cancel: var(--cancel);
+  --color-cancel-bg: var(--cancel-bg);
+  --color-admin-bg: var(--admin-bg);
+  --color-admin-col: var(--admin-col);
+
+  --shadow-sh1: var(--sh-1);
+  --shadow-sh2: var(--sh-2);
+  --shadow-sh3: var(--sh-3);
+
+  --font-sans: "Figtree", system-ui, -apple-system, sans-serif;
+  --font-display: "Bricolage Grotesque", system-ui, -apple-system, sans-serif;
 }
 
 @layer base {
-  body { background: var(--bg); color: var(--ink); font-family: var(--font-sans); padding-bottom: env(safe-area-inset-bottom, 0px); }
-  button { cursor: pointer; }
-  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  html {
+    scroll-padding-block-start: 76px;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+  }
+
+  button {
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
 }
 
-/* Animasi ringan; mati otomatis jika perangkat memilih "kurangi gerakan" */
-@media (prefers-reduced-motion: no-preference) {
-  .anim-naik { animation: naik .6s cubic-bezier(.2,.8,.2,1) backwards; }
-  .anim-masuk { animation: naik .25s ease-out backwards; }
-  .anim-batang { transform-origin: bottom; animation: batang .7s cubic-bezier(.2,.8,.2,1) backwards; }
-  .anim-halaman { animation: muncul .35s ease-out; }
-  button:not(:disabled):active { transform: scale(.96); }
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
-.foto { overflow: hidden; border-radius: 1rem; }
-@media (prefers-reduced-motion: no-preference) {
-  .foto img { transition: transform .5s ease; }
-  .foto:hover img { transform: scale(1.06); }
-  .kartu { transition: translate .2s ease, box-shadow .2s ease; }
-  .kartu:hover { translate: 0 -4px; box-shadow: 0 10px 24px rgb(0 0 0 / .1); }
+
+.no-scrollbar {
+  scrollbar-width: none;
 }
-@keyframes naik { from { opacity: 0; transform: translateY(14px); } }
-@keyframes batang { from { transform: scaleY(0); } }
-@keyframes muncul { from { opacity: 0; } }
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Entrance & micro-interactions using shared motion tokens */
+@media (prefers-reduced-motion: no-preference) {
+  .anim-naik {
+    animation: naik 320ms var(--ease-smooth-out) backwards;
+  }
+
+  .anim-masuk {
+    animation: naik 220ms var(--ease-smooth-out) backwards;
+  }
+
+  .anim-batang {
+    transform-origin: bottom;
+    animation: batang 520ms var(--ease-smooth-out) backwards;
+  }
+
+  .anim-halaman {
+    animation: muncul 180ms var(--ease-out);
+  }
+
+  button:not(:disabled):active {
+    transform: scale(0.98);
+  }
+}
+
+.foto {
+  overflow: hidden;
+  border-radius: 16px;
+  outline: 1px solid rgba(48, 36, 31, 0.08);
+  outline-offset: -1px;
+}
+
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+  .foto img {
+    transition: transform 400ms var(--ease-smooth-out);
+  }
+
+  .foto:hover img {
+    transform: scale(1.03);
+  }
+
+  .kartu {
+    transition:
+      transform 200ms var(--ease-smooth-out),
+      box-shadow 200ms var(--ease-smooth-out),
+      border-color 150ms var(--ease-out);
+  }
+
+  .kartu:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--sh-2);
+    border-color: #D7CCBC;
+  }
+}
+
+@keyframes naik {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes batang {
+  from {
+    transform: scaleY(0);
+  }
+
+  to {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes muncul {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}

@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { AppProvider } from './AppContext.jsx';
+import FloatingChatBot from './components/FloatingChatBot.jsx';
 import Footer from './components/Footer.jsx';
 import Nav from './components/Nav.jsx';
+import { ToastProvider } from './components/Toast.jsx';
 import { parseHash } from './lib.js';
 import Admin from './pages/Admin.jsx';
 import Home from './pages/Home.jsx';
@@ -22,17 +24,20 @@ function useRoute() {
 export default function App() {
   const { page, param } = useRoute();
   return (
-    <AppProvider>
-      {page === 'admin' ? <Admin /> : (
-        <>
-          <Nav />
-          <div key={page} className="anim-halaman">
-          {page === 'pesan' ? <Pesan />
-            : page === 'lacak' ? <TrackOrder tokenParam={param} />
-              : <><Home /><Footer /></>}
+    <ToastProvider>
+      <AppProvider>
+        {page === 'admin' ? <Admin /> : (
+          <div className="min-h-screen flex flex-col">
+            <Nav currentPage={page} />
+            <main key={page} className="anim-halaman flex-1">
+              {page === 'pesan' ? <Pesan />
+                : page === 'lacak' ? <TrackOrder tokenParam={param} />
+                  : <><Home /><Footer /></>}
+            </main>
+            <FloatingChatBot currentPage={page} />
           </div>
-        </>
-      )}
-    </AppProvider>
+        )}
+      </AppProvider>
+    </ToastProvider>
   );
 }

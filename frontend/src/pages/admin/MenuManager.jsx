@@ -1,9 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { Pencil, Plus, Search, Trash2, UtensilsCrossed, X } from 'lucide-react';
 import { api } from '../../api.js';
 import { useApp } from '../../AppContext.jsx';
-import { Button, MenuState, Msg, Tag, card, inputCls } from '../../components/ui.jsx';
+import { SlidingTabs } from '../../components/Motion.jsx';
+import { ConfirmDialog, Modal } from '../../components/Overlay.jsx';
+import { useToast } from '../../components/Toast.jsx';
+import { Button, EmptyState, MenuState, Msg, StatusBadge, card, inputCls } from '../../components/ui.jsx';
 import { rp } from '../../lib.js';
-
 import MenuPhoto from './MenuPhoto.jsx';
 
 const EMPTY_FORM = {
@@ -17,7 +20,7 @@ function validateForm(f) {
   const price = Number(f.price);
   if (name.length < 2 || name.length > 80) return 'Nama menu harus 2–80 karakter.';
   if (f.price === '' || !Number.isInteger(price) || price < 0 || price > 1000000) {
-    return 'Harga harus berupa bilangan bulat antara 0 dan Rp1.000.000.';
+    return 'Harga harus bilangan bulat antara 0 dan Rp1.000.000.';
   }
   if (!category || category.length > 40) return 'Kategori wajib diisi (maksimal 40 karakter).';
   if (description.length > 120) return 'Deskripsi maksimal 120 karakter.';
@@ -26,19 +29,9 @@ function validateForm(f) {
 
 export default function MenuManager({ onExpired }) {
   const { menu, setMenu, menuErr, loadMenu } = useApp();
+  const toast = useToast();
   const [err, setErr] = useState('');
-  const [notice, setNotice] = useState('');
   const [togglingId, setTogglingId] = useState(null);
-
-  useEffect(() => {
-  if (!notice) return;
-
-  const timer = setTimeout(() => {
-    setNotice('');
-  }, 5000);
-
-  return () => clearTimeout(timer);
-}, [notice]);
 
   const [activeCat, setActiveCat] = useState('Semua');
   const [search, setSearch] = useState('');
@@ -49,6 +42,7 @@ export default function MenuManager({ onExpired }) {
   const [form, setForm] = useState(EMPTY_FORM);
   const [formErr, setFormErr] = useState('');
   const [saving, setSaving] = useState(false);
+  const [shaking, setShaking] = useState(false);
 
   // Modal Konfirmasi Hapus
   const [deleteTarget, setDeleteTarget] = useState(null);
@@ -56,6 +50,12 @@ export default function MenuManager({ onExpired }) {
 
   const categories = menu ? [...new Set(menu.map((m) => m.category))] : [];
   const q = search.trim().toLowerCase();
+
+  const triggerShake = () => {
+    setShaking(false);
+    requestAnimationFrame(() => setShaking(true));
+    setTimeout(() => setShaking(false), 320);
+  };
 
   function openCreate() {
     setForm({ ...EMPTY_FORM, category: categories[0] || '' });
@@ -81,7 +81,11 @@ export default function MenuManager({ onExpired }) {
   async function submitForm(e) {
     e.preventDefault();
     const validationError = validateForm(form);
-    if (validationError) { setFormErr(validationError); return; }
+    if (validationError) {
+      setFormErr(validationError);
+      triggerShake();
+      return;
+    }
 
     const payload = {
       name: form.name.trim(),
@@ -95,21 +99,21 @@ export default function MenuManager({ onExpired }) {
     setSaving(true);
     setFormErr('');
     setErr('');
-    setNotice('');
     try {
       if (modalMode === 'create') {
         const created = await api.createMenu(payload);
         setMenu((list) => [...(list || []), created].sort((a, b) => a.category.localeCompare(b.category) || a.id - b.id));
-        setNotice(`Menu "${created.name}" berhasil ditambahkan.`);
+        toast?.show(`Menu "${created.name}" ditambahkan`, 'ok');
       } else {
         const updated = await api.updateMenu(editingId, payload);
         setMenu((list) => list.map((x) => (x.id === editingId ? updated : x)));
-        setNotice(`Menu "${updated.name}" berhasil diperbarui.`);
+        toast?.show(`Perubahan "${updated.name}" tersimpan`, 'ok');
       }
       setModalMode(null);
     } catch (ex) {
       if (ex.status === 401) onExpired('Sesi berakhir. Silakan login lagi.');
       setFormErr(ex.message);
+      triggerShake();
     } finally {
       setSaving(false);
     }
@@ -118,14 +122,14 @@ export default function MenuManager({ onExpired }) {
   async function toggle(m) {
     setTogglingId(m.id);
     setErr('');
-    setNotice('');
     try {
       const updated = await api.setAvailable(m.id, !m.available);
       setMenu((list) => list.map((x) => (x.id === m.id ? updated : x)));
-      setNotice(`"${updated.name}" ditandai ${updated.available ? 'tersedia' : 'habis'}.`);
+      toast?.show(`"${updated.name}" ditandai ${updated.available ? 'tersedia' : 'habis'}`, 'ok');
     } catch (e) {
       if (e.status === 401) onExpired('Sesi berakhir. Silakan login lagi.');
       setErr(e.message);
+      toast?.show(e.message, 'bad');
     } finally {
       setTogglingId(null);
     }
@@ -135,15 +139,15 @@ export default function MenuManager({ onExpired }) {
     if (!deleteTarget) return;
     setDeleting(true);
     setErr('');
-    setNotice('');
     try {
       await api.deleteMenu(deleteTarget.id);
       setMenu((list) => list.filter((x) => x.id !== deleteTarget.id));
-      setNotice(`Menu "${deleteTarget.name}" telah dihapus dari daftar menu.`);
+      toast?.show(`Menu "${deleteTarget.name}" dihapus`, 'ok');
       setDeleteTarget(null);
     } catch (e) {
       if (e.status === 401) onExpired('Sesi berakhir. Silakan login lagi.');
       setErr(e.message);
+      toast?.show(e.message, 'bad');
       setDeleteTarget(null);
     } finally {
       setDeleting(false);
@@ -151,196 +155,274 @@ export default function MenuManager({ onExpired }) {
   }
 
   const visibleCategories = categories.filter((c) => activeCat === 'Semua' || c === activeCat);
-  const itemsFor = (cat) => menu.filter((m) => m.category === cat
-    && (!q || m.name.toLowerCase().includes(q) || m.description.toLowerCase().includes(q)));
+  const itemsFor = (cat) => menu.filter(
+    (m) => m.category === cat
+      && (!q || m.name.toLowerCase().includes(q) || (m.description || '').toLowerCase().includes(q)),
+  );
 
   return (
-    <>
+    <div className="grid gap-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-display font-bold text-3xl sm:text-4xl">Kelola menu</h1>
-          <p className="text-sm text-muted mt-1">Tambah, ubah detail menu, atau tandai menu habis agar tidak dipesan pelanggan.</p>
+          <h1 className="font-display font-bold text-2xl sm:text-3xl text-espresso">Kelola menu</h1>
+          <p className="text-sm text-muted mt-1">
+            Tambah, ubah detail menu, unggah foto, atau tandai menu habis agar tidak dipesan pelanggan.
+          </p>
         </div>
-        <Button variant="primary" onClick={openCreate}>+ Tambah Menu</Button>
+        <Button variant="primary" size="sm" onClick={openCreate}>
+          <Plus className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+          Tambah menu
+        </Button>
       </div>
 
-      {err && <Msg type="bad">{err}</Msg>}
+      {err && <Msg type="bad" className="!mt-0">{err}</Msg>}
 
       {menu && (
-        <div className="flex flex-wrap items-center gap-2 my-4">
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Cari nama atau deskripsi menu…"
-            aria-label="Cari menu"
-            className={`${inputCls} sm:max-w-[260px]`}
-          />
-          <div className="flex flex-wrap gap-1.5">
-            {['Semua', ...categories].map((cat) => (
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="relative w-full sm:w-[270px]">
+            <Search
+              className="w-4 h-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Cari nama atau deskripsi menu"
+              aria-label="Cari menu"
+              className={`${inputCls} pl-10 pr-9 !min-h-[40px]`}
+            />
+            {search && (
               <button
-                key={cat}
                 type="button"
-                onClick={() => setActiveCat(cat)}
-                className={`px-3 py-1.5 rounded-full text-xs font-bold border ${activeCat === cat ? 'bg-ink text-on-ink border-ink' : 'bg-card border-line text-ink'}`}
+                onClick={() => setSearch('')}
+                aria-label="Hapus pencarian"
+                className="absolute right-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-lg inline-flex items-center justify-center text-muted hover:text-espresso"
               >
-                {cat}
+                <X className="w-4 h-4" strokeWidth={1.75} />
               </button>
-            ))}
+            )}
           </div>
+          <SlidingTabs
+            options={['Semua', ...categories]}
+            value={activeCat}
+            onChange={setActiveCat}
+            ariaLabel="Filter kategori menu admin"
+          />
         </div>
       )}
 
-      {!menu ? <MenuState err={menuErr} onRetry={loadMenu} /> : (() => {
+      {!menu ? (
+        <MenuState err={menuErr} onRetry={loadMenu} skeletonCount={4} />
+      ) : (() => {
         const sections = visibleCategories.map((c) => ({ c, items: itemsFor(c) })).filter((s) => s.items.length > 0);
         if (sections.length === 0) {
-          return <div className={`${card} p-5 text-sm text-muted`}>Tidak ada menu yang sesuai filter.</div>;
+          return (
+            <EmptyState
+              icon={UtensilsCrossed}
+              title="Tidak ada menu yang cocok"
+              description="Coba ubah kata kunci pencarian atau pilih kategori lain."
+              action={
+                <Button variant="outline" size="sm" onClick={() => { setSearch(''); setActiveCat('Semua'); }}>
+                  Reset filter
+                </Button>
+              }
+            />
+          );
         }
-        return sections.map(({ c, items }, sectionIndex) => (
-          <div key={c} className="mb-5">
-            <div className="relative flex items-center justify-between mb-2 min-h-8">
-  <h2 className="font-display font-bold text-lg">
-    {c} <span className="text-sm font-normal text-muted">({items.length})</span>
-  </h2>
+        return (
+          <div className="grid gap-6">
+            {sections.map(({ c, items }) => (
+              <section key={c} className="grid gap-2.5">
+                <div className="flex items-baseline justify-between">
+                  <h2 className="font-display font-semibold text-lg text-espresso">{c}</h2>
+                  <span className="text-xs text-muted tabular-nums">{items.length} menu</span>
+                </div>
 
-  {sectionIndex === 0 && notice && (
-  <div className="absolute right-0 top-1 z-10 max-w-[65%] text-right text-xs font-medium text-green-400">
-    {notice}
-  </div>
-)}
-</div>
-            {items.map((m) => (
-              <div key={m.id} className={`${card} flex flex-wrap items-center gap-3 px-3.5 py-3 mb-2`}>
-                <MenuPhoto menu={m} onExpired={onExpired}
-                  onChange={(imageAt) => setMenu((list) => list.map((x) => (x.id === m.id ? { ...x, imageAt } : x)))} />
-                <div className="flex-1 min-w-[180px]">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <b>{m.name}</b>
-                    {m.hasSauce && <Tag>Pilih saus</Tag>}
-                    <Tag ok={m.available}>{m.available ? 'Tersedia' : 'Habis'}</Tag>
-                  </div>
-                  <small className="text-muted block mt-0.5">
-                    <b className="text-accent">{rp(m.price)}</b>
-                    {m.description ? ` · ${m.description}` : ''}
-                  </small>
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  <Button variant="outline" size="sm" disabled={togglingId === m.id} onClick={() => toggle(m)}>
-                    {togglingId === m.id ? 'Menyimpan…' : m.available ? 'Tandai habis' : 'Tersedia lagi'}
-                  </Button>
-                  <Button variant="dark" size="sm" onClick={() => openEdit(m)}>Edit</Button>
-                  <button
-                    type="button"
-                    onClick={() => setDeleteTarget(m)}
-                    className="px-3 py-1.5 rounded-full text-xs font-bold border border-bad text-bad hover:bg-bad/10"
+                {items.map((m) => (
+                  <div
+                    key={m.id}
+                    className={`${card} flex flex-wrap items-center gap-3.5 px-4 py-3`}
                   >
-                    Hapus
-                  </button>
-                </div>
-              </div>
+                    <MenuPhoto
+                      menu={m}
+                      onExpired={onExpired}
+                      onChange={(imageAt) => setMenu((list) => list.map((x) => (x.id === m.id ? { ...x, imageAt } : x)))}
+                    />
+                    <div className="flex-1 min-w-[190px]">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <b className="font-semibold text-espresso text-[15px]">{m.name}</b>
+                        {m.hasSauce && <StatusBadge tone="neutral">Pilih saus</StatusBadge>}
+                        <StatusBadge tone={m.available ? 'ready' : 'unavailable'}>
+                          {m.available ? 'Tersedia' : 'Habis'}
+                        </StatusBadge>
+                      </div>
+                      <div className="text-sm mt-0.5 text-muted">
+                        <b className="text-espresso font-medium tabular-nums">{rp(m.price)}</b>
+                        {m.description ? ` · ${m.description}` : ''}
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        variant="outline"
+                        size="xs"
+                        loading={togglingId === m.id}
+                        onClick={() => toggle(m)}
+                      >
+                        {m.available ? 'Tandai habis' : 'Tersedia lagi'}
+                      </Button>
+                      <Button variant="secondary" size="xs" onClick={() => openEdit(m)}>
+                        <Pencil className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+                        Edit
+                      </Button>
+                      <button
+                        type="button"
+                        aria-label={`Hapus ${m.name}`}
+                        onClick={() => setDeleteTarget(m)}
+                        className="min-h-[36px] px-3 py-1.5 rounded-[10px] text-xs font-semibold border border-bad/35 text-bad hover:bg-bad-bg inline-flex items-center gap-1.5 transition-colors"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+                        Hapus
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </section>
             ))}
           </div>
-        ));
+        );
       })()}
 
-      {/* Modal Tambah / Edit Menu */}
-      {modalMode && (
-        <div role="dialog" aria-modal="true" aria-labelledby="menu-modal-title"
-          className="fixed inset-0 z-30 bg-black/50 flex items-center justify-center p-4">
-          <form onSubmit={submitForm} className={`${card} w-full max-w-[460px] p-5 grid gap-3 max-h-[90vh] overflow-auto`}>
-            <div className="flex justify-between items-center">
-              <h2 id="menu-modal-title" className="font-display font-bold text-2xl">
-                {modalMode === 'create' ? 'Tambah menu baru' : 'Edit menu'}
-              </h2>
-              <button type="button" onClick={() => setModalMode(null)} className="text-sm text-muted px-2 py-1">Tutup</button>
+      {/* Modal Tambah / Edit Menu (.t-modal — 480px) */}
+      <Modal
+        open={Boolean(modalMode)}
+        onClose={() => !saving && setModalMode(null)}
+        title={modalMode === 'create' ? 'Tambah menu baru' : 'Edit detail menu'}
+      >
+        <form onSubmit={submitForm} className={`grid gap-4 t-input ${shaking ? 'is-shaking' : ''}`}>
+          <div className="grid gap-1.5">
+            <label htmlFor="m-name" className="text-sm font-medium text-espresso">Nama menu *</label>
+            <input
+              id="m-name"
+              value={form.name}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+              maxLength={80}
+              required
+              placeholder="Contoh: Chicken Katsu + Nasi"
+              className={inputCls}
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div className="grid gap-1.5">
+              <label htmlFor="m-price" className="text-sm font-medium text-espresso">Harga (Rp) *</label>
+              <input
+                id="m-price"
+                type="number"
+                min={0}
+                max={1000000}
+                step={500}
+                value={form.price}
+                onChange={(e) => setForm({ ...form, price: e.target.value })}
+                required
+                placeholder="28000"
+                className={`${inputCls} tabular-nums`}
+              />
             </div>
-
-            <div>
-              <label htmlFor="m-name" className="text-sm font-medium block mb-1">Nama menu *</label>
-              <input id="m-name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })}
-                maxLength={80} required placeholder="Contoh: Chicken Katsu + Nasi" className={inputCls} />
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label htmlFor="m-price" className="text-sm font-medium block mb-1">Harga (Rp) *</label>
-                <input id="m-price" type="number" min={0} max={1000000} step={500} value={form.price}
-                  onChange={(e) => setForm({ ...form, price: e.target.value })} required placeholder="15000" className={inputCls} />
-              </div>
-              <div>
-                <label htmlFor="m-cat" className="text-sm font-medium block mb-1">Kategori *</label>
-                <input id="m-cat" list="menu-cats" value={form.category}
-                  onChange={(e) => setForm({ ...form, category: e.target.value })} maxLength={40} required
-                  placeholder="Contoh: Nasi Goreng" className={inputCls} />
-                <datalist id="menu-cats">
-                  {categories.map((c) => <option key={c} value={c} />)}
-                </datalist>
-              </div>
-            </div>
-
-            <div>
-              <label htmlFor="m-desc" className="text-sm font-medium block mb-1">Deskripsi (opsional)</label>
-              <textarea id="m-desc" rows={2} maxLength={120} value={form.description}
-                onChange={(e) => setForm({ ...form, description: e.target.value })}
-                placeholder="Keterangan singkat menu (maks 120 karakter)" className={inputCls} />
-            </div>
-
-            <div className="flex flex-wrap gap-4 py-1 text-sm">
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input type="checkbox" checked={form.hasSauce} onChange={(e) => setForm({ ...form, hasSauce: e.target.checked })} />
-                <span>Wajib pilih saus</span>
-              </label>
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input type="checkbox" checked={form.available} onChange={(e) => setForm({ ...form, available: e.target.checked })} />
-                <span>Tersedia untuk dipesan</span>
-              </label>
-            </div>
-
-            {formErr && <Msg type="bad">{formErr}</Msg>}
-
-            <div className="flex justify-end gap-2 mt-1">
-              <Button type="button" variant="outline" size="sm" onClick={() => setModalMode(null)}>Batal</Button>
-              <Button type="submit" variant="primary" size="sm" disabled={saving}>
-                {saving ? 'Menyimpan…' : modalMode === 'create' ? 'Simpan menu' : 'Simpan perubahan'}
-              </Button>
-            </div>
-          </form>
-        </div>
-      )}
-
-      {/* Modal Konfirmasi Hapus Menu */}
-      {deleteTarget && (
-        <div role="dialog" aria-modal="true" aria-labelledby="del-modal-title"
-          className="fixed inset-0 z-30 bg-black/50 flex items-center justify-center p-4">
-          <div className={`${card} w-full max-w-[420px] p-5 grid gap-3`}>
-            <h2 id="del-modal-title" className="font-display font-bold text-xl">Hapus menu "{deleteTarget.name}"?</h2>
-            <p className="text-sm text-muted">
-              Jika menu hanya sementara kosong, sebaiknya pilih <b>Tandai Habis</b> agar tidak hilang dari daftar.
-              Menghapus menu akan menghapusnya secara permanen, namun catatan nama dan harga pada histori transaksi lama tetap terjaga.
-            </p>
-            <div className="flex flex-wrap justify-end gap-2 mt-1">
-              <Button type="button" variant="outline" size="sm" disabled={deleting} onClick={() => setDeleteTarget(null)}>Batal</Button>
-              {deleteTarget.available && (
-                <Button type="button" variant="dark" size="sm" disabled={deleting} onClick={async () => {
-                  const target = deleteTarget;
-                  setDeleteTarget(null);
-                  await toggle(target);
-                }}>
-                  Tandai Habis Saja
-                </Button>
-              )}
-              <button
-                type="button"
-                disabled={deleting}
-                onClick={confirmDelete}
-                className="rounded-full px-4 py-1.5 text-sm font-bold bg-bad text-white disabled:opacity-60"
-              >
-                {deleting ? 'Menghapus…' : 'Ya, Hapus Permanen'}
-              </button>
+            <div className="grid gap-1.5">
+              <label htmlFor="m-cat" className="text-sm font-medium text-espresso">Kategori *</label>
+              <input
+                id="m-cat"
+                list="menu-cats"
+                value={form.category}
+                onChange={(e) => setForm({ ...form, category: e.target.value })}
+                maxLength={40}
+                required
+                placeholder="Contoh: Nasi Goreng"
+                className={inputCls}
+              />
+              <datalist id="menu-cats">
+                {categories.map((c) => <option key={c} value={c} />)}
+              </datalist>
             </div>
           </div>
-        </div>
-      )}
-    </>
+
+          <div className="grid gap-1.5">
+            <label htmlFor="m-desc" className="text-sm font-medium text-espresso">Deskripsi (opsional)</label>
+            <textarea
+              id="m-desc"
+              rows={2}
+              maxLength={120}
+              value={form.description}
+              onChange={(e) => setForm({ ...form, description: e.target.value })}
+              placeholder="Keterangan singkat menu (maks 120 karakter)"
+              className={inputCls}
+            />
+          </div>
+
+          <div className="flex flex-wrap gap-5 py-1 text-sm">
+            <label className="flex items-center gap-2 cursor-pointer text-espresso">
+              <input
+                type="checkbox"
+                checked={form.hasSauce}
+                onChange={(e) => setForm({ ...form, hasSauce: e.target.checked })}
+                className="w-4 h-4 accent-[var(--terracotta)]"
+              />
+              <span>Wajib pilih saus</span>
+            </label>
+            <label className="flex items-center gap-2 cursor-pointer text-espresso">
+              <input
+                type="checkbox"
+                checked={form.available}
+                onChange={(e) => setForm({ ...form, available: e.target.checked })}
+                className="w-4 h-4 accent-[var(--terracotta)]"
+              />
+              <span>Tersedia untuk dipesan</span>
+            </label>
+          </div>
+
+          {formErr && <Msg type="bad" className="!mt-0">{formErr}</Msg>}
+
+          <div className="flex justify-end gap-2 pt-2 border-t border-line">
+            <Button type="button" variant="outline" size="sm" disabled={saving} onClick={() => setModalMode(null)}>
+              Batal
+            </Button>
+            <Button type="submit" variant="primary" size="sm" loading={saving}>
+              {saving ? 'Menyimpan…' : modalMode === 'create' ? 'Simpan menu' : 'Simpan perubahan'}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Dialog Konfirmasi Hapus Menu */}
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        title={deleteTarget ? `Hapus "${deleteTarget.name}"?` : 'Hapus menu'}
+        description="Jika bahan hanya sementara kosong, pilih Tandai habis saja agar menu tidak hilang. Menghapus permanen tetap menjaga nama dan harga di histori transaksi lama."
+        confirmLabel="Hapus permanen"
+        confirmVariant="danger"
+        busy={deleting}
+        onConfirm={confirmDelete}
+        secondaryAction={
+          deleteTarget?.available ? (
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              disabled={deleting}
+              onClick={async () => {
+                const target = deleteTarget;
+                setDeleteTarget(null);
+                await toggle(target);
+              }}
+            >
+              Tandai habis saja
+            </Button>
+          ) : null
+        }
+      />
+    </div>
   );
 }
