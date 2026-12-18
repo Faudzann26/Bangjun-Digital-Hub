@@ -227,9 +227,13 @@ const TABS = [
 ];
 
 export default function Admin() {
-  const [authed, setAuthed] = useState(!!token.get());
+  const [authed, setAuthed] = useState(false);
   const [loginErr, setLoginErr] = useState('');
   const [tab, setTab] = useState('q');
+
+  useEffect(() => {
+  token.clear();
+}, []);
 
   const logout = useCallback((message = '') => {
     token.clear();
